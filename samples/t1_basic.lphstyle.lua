@@ -33,25 +33,26 @@ elseif op==21 then R[a]=R[b]..R[c]
 elseif op==10 then R[a]=R[b]
 elseif op==18 then if R[a+2]==0 then error("'for' step is zero") end R[a]=R[a]-R[a+2] pc=b
 elseif op==14 then R[a]=R[b]^R[c]
-elseif op==11 then R[a]=(b==1)
-elseif op==41 then R[a]=-R[b]
-elseif op==16 then R[a]=o3(pr,b)
-elseif op==35 then R[a][R[b]]=R[c]
+elseif op==35 then if b==-1 then for i=1,VA.n do R[a+i-1]=VA[i] end top=a+VA.n else for i=1,b do R[a+i-1]=VA[i] end end
+elseif op==17 then R[a]=(R[b]~=R[c])
+elseif op==41 then local nn=top-b local tt=R[a] for j=0,nn-1 do tt[c+j]=R[b+j] end
+elseif op==43 then R[a]=U[b].v
+elseif op==1 then if R[a] then pc=b end
+elseif op==29 then R[a]=-R[b]
 elseif op==2 then local st=R[a+2] R[a]=R[a]+st local idx=R[a] local lim=R[a+1] local go if st>=0 then go=idx<=lim else go=idx>=lim end if go then R[a+3]=idx pc=b end
-elseif op==29 then R[a]=(R[b]~=R[c])
-elseif op==4 then if R[a] then pc=b end
-elseif op==39 then local f=R[a] local nn if b==-1 then nn=top-a-1 else nn=b end local rs=ON4(f(unpk(R,a+1,a+nn))) if c==-1 then local rn=rs.n for i=1,rn do R[a+i-1]=rs[i] end top=a+rn else for i=1,c do R[a+i-1]=rs[i] end end
-elseif op==26 then U[b].v=R[a]
-elseif op==1 then R[a]=O1x[o3(pr,b)]
-elseif op==36 then local nn if b==-1 then nn=top-a else nn=b end if nn==0 then return end local t={} for i=1,nn do t[i]=R[a+i-1] end return unpk(t,1,nn)
-elseif op==33 then O1x[o3(pr,b)]=R[a]
-elseif op==28 then R[a]=R[b]%R[c]
-elseif op==19 then local nn=top-b local tt=R[a] for j=0,nn-1 do tt[c+j]=R[b+j] end
-elseif op==30 then if b==-1 then for i=1,VA.n do R[a+i-1]=VA[i] end top=a+VA.n else for i=1,b do R[a+i-1]=VA[i] end end
-elseif op==17 then R[a][o3(pr,b)]=R[c]
+elseif op==19 then O1x[o3(pr,b)]=R[a]
+elseif op==16 then R[a].v=R[b]
 elseif op==27 then for i=a,a+b do R[i]=nil end
-elseif op==12 then R[a]=U[b].v
-elseif op==6 then R[a]=(R[b]<=R[c])
+elseif op==4 then R[a]=o3(pr,b)
+elseif op==11 then R[a]=(b==1)
+elseif op==6 then local nn if b==-1 then nn=top-a else nn=b end if nn==0 then return end local t={} for i=1,nn do t[i]=R[a+i-1] end return unpk(t,1,nn)
+elseif op==28 then local f=R[a] local nn if b==-1 then nn=top-a-1 else nn=b end local rs=ON4(f(unpk(R,a+1,a+nn))) if c==-1 then local rn=rs.n for i=1,rn do R[a+i-1]=rs[i] end top=a+rn else for i=1,c do R[a+i-1]=rs[i] end end
+elseif op==39 then R[a]=O1x[o3(pr,b)]
+elseif op==26 then U[b].v=R[a]
+elseif op==12 then R[a][R[b]]=R[c]
+elseif op==30 then R[a][o3(pr,b)]=R[c]
+elseif op==33 then R[a]=R[b]%R[c]
+elseif op==36 then R[a]=(R[b]<=R[c])
 elseif op==42 then R[a]=(R[b]<R[c])
 elseif op==7 then local cp=PR[b] local ds=cp.r7O local ups={} for i=1,#ds do local d=ds[i] if d[1]==0 then ups[i]=R[d[2]] else ups[i]=U[d[2]] end end R[a]=yf(cp,ups)
 elseif op==25 then R[a]=R[b]-R[c]
