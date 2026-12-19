@@ -24,6 +24,22 @@ _KW = {"and", "break", "do", "else", "elseif", "end", "false", "for",
        "function", "if", "in", "local", "nil", "not", "or", "repeat",
        "return", "then", "true", "until", "while", "continue"}
 
+# --------------------------------------------------------------------------
+# Generated-identifier appearance (purely cosmetic).
+#
+# Every runtime-glue identifier is emitted as one long random alphanumeric
+# string so the output reads like heavily obfuscated Lua. Names stay valid Lua
+# identifiers: the first character is a letter, the rest are letters or digits.
+# All of this is still driven by the per-build seed, so a given --seed keeps
+# reproducing byte-identical output and the round-trip stays stable.
+#
+# Tune the look here:
+IDENT_MIN_LEN = 34          # shortest generated identifier
+IDENT_MAX_LEN = 74          # longest generated identifier
+IDENT_FIRST_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+IDENT_BODY_CHARS = ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                    "0123456789")
+
 
 class Build:
     def __init__(self, seed=0, encrypt=True, shuffle_ops=True, rename_glue=True,
@@ -51,9 +67,13 @@ class Build:
             self.n[r] = self._name() if rename_glue else _default_name(r)
 
     def _name(self):
+        # Long random alphanumeric gibberish, seed-driven and reproducible.
         while True:
-            nm = "_" + "".join(self.rng.choice("abcdefghijklmnopqrstuvwxyz")
-                                for _ in range(self.rng.randint(5, 9)))
+            length = self.rng.randint(IDENT_MIN_LEN, IDENT_MAX_LEN)
+            first = self.rng.choice(IDENT_FIRST_CHARS)
+            rest = "".join(self.rng.choice(IDENT_BODY_CHARS)
+                           for _ in range(length - 1))
+            nm = first + rest
             if nm not in self._used and nm not in _KW:
                 self._used.add(nm)
                 return nm
@@ -272,36 +292,47 @@ def emit_file(mainproto, build=None, header=True, antitamper=False):
     if build is None:
         build = Build(seed=0)
     n = build.n
-    parts = []
-    if header:
-        parts.append(HEADER)
-    parts.append(build_runtime(build))
+
+    # Everything below is collected as the body of a single top-level wrapper
+    # function so the emitted file reads as `return function(...) ... end`.
+    body = []
+    body.append(build_runtime(build))
 
     # data section: either an opaque packed blob + loader, or a table literal.
     if build.pack:
         blob = _pack.pack_tree(mainproto, build.opmap, build.key, build.encrypt)
-        parts.append(_pack.runtime_loader(n))
+        body.append(_pack.runtime_loader(n))
         bs = build._name()          # the blob string variable
-        parts.append("local %s=%s" % (bs, fmt_str(blob)))
-        parts.append("local %s=%s(%s)" % (n["P"], n["LD"], bs))
+        body.append("local %s=%s" % (bs, fmt_str(blob)))
+        body.append("local %s=%s(%s)" % (n["P"], n["LD"], bs))
         checksum_src = blob         # hash the exact blob bytes
         guard_var = bs
     else:
         data = "local %s=%s" % (n["P"], _proto_lit(mainproto, build))
-        parts.append(data)
+        body.append(data)
         rhs = data.split("=", 1)[1]
         checksum_src = rhs.encode("latin1")
         # embed the literal text a second time as a string for self-check
         guard_var = build._name()
-        parts.append("local %s=%s" % (guard_var, fmt_str(checksum_src)))
+        body.append("local %s=%s" % (guard_var, fmt_str(checksum_src)))
 
-    parts.append("local %s={}" % n["E"])
-    parts.extend(_env_bindings(mainproto, build))
+    body.append("local %s={}" % n["E"])
+    body.extend(_env_bindings(mainproto, build))
 
     if antitamper:
-        parts.append(_antitamper_wrap(build, guard_var, checksum_src))
+        body.append(_antitamper_wrap(build, guard_var, checksum_src))
     else:
-        parts.append("return %s(%s,%s)" % (n["CCP"], n["P"], n["E"]))
+        body.append("return %s(%s,%s)" % (n["CCP"], n["P"], n["E"]))
+
+    # Top-level wrapper: an immediately-invoked `function(...) ... end`. This is
+    # purely how the file reads; the chunk still runs the script and returns its
+    # values exactly as before.
+    parts = []
+    if header:
+        parts.append(HEADER)
+    parts.append("return(function(...)")
+    parts.append("\n".join(body))
+    parts.append("end)(...)")
     return "\n".join(parts) + "\n"
 
 
