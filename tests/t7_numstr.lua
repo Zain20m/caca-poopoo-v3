@@ -1,0 +1,16 @@
+print(7 // 2, 7 % 3, 2 ^ 10, -5 // 2, 10 / 4)
+print(math.floor(3.9), math.ceil(3.1), math.abs(-4), math.max(1,5,3), math.min(2,8,1))
+print(string.format("%d %5.2f %s %x", 42, 3.14159, "hi", 255))
+print(("Hello World"):lower(), ("abc"):rep(3), ("hello"):sub(2,4))
+print(string.byte("ABC", 1, 3))
+print(string.char(72, 105))
+local t = {5, 3, 8, 1, 9, 2}
+table.sort(t)
+print(table.concat(t, ","))
+table.sort(t, function(a,b) return a > b end)
+print(table.concat(t, ","))
+local ok, err = pcall(function() error({code=42}) end)
+print(ok, type(err), err.code)
+print(tostring(nil), tostring(true), tostring(1.5))
+print(#"hello", #({1,2,3}))
+return 7//2, 2^10
