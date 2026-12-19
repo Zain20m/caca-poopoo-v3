@@ -119,6 +119,47 @@ unrecoverable:
 Per-build randomization (opcode map, key, identifiers) is what makes this expensive:
 a one-off manual peel of a single build does not generalize to the next build.
 
+## Abuse scanner (refusal gate)
+
+caca poopoo v3 is for protecting **your own** scripts, not for hiding malware.
+Before it touches an input, the CLI scans the plaintext source and **refuses**
+(clear message, non-zero exit, nothing written) when the script matches patterns
+associated with Roblox/Lua abuse. It is text-only: it reads the source, flags it,
+and stops — it never runs the input.
+
+What it flags today:
+
+- **Discord webhook exfiltration** — `discord.com/api/webhooks` and canary/ptb variants.
+- **IP / geolocation grabbers** — `api.ipify.org`, `ip-api.com`, `ipinfo.io`, and similar.
+- **Roblox credential / cookie theft** — `.ROBLOSECURITY`, cookie grabbing.
+- **Outbound send of sensitive data** — a network sender (`HttpPost`, `request(`,
+  `syn.request`, `WebSocket:Send`, …) **combined with** cookie / HWID / MAC data.
+- **HWID collection + exfiltration** — a hardware id gathered and sent.
+- **HttpService hooking** — `getrawmetatable`/`hookfunction`/`hookmetamethod` aimed
+  at the HTTP surface to intercept requests.
+- **Keylogging + exfiltration** — `UserInputService`/`InputBegan` capture **combined
+  with** a network sender.
+
+The "combined with" rules only fire when both signals are present, so a script
+that merely calls an HTTP API is not refused for that alone.
+
+Everything the scanner looks for lives in two clearly-commented, user-editable
+tables (`SIGNALS` and `RULES`) in `ccpoop/abuse_scan.py` — tune them there.
+
+Default is refuse. The single, explicit escape hatch for a genuine false
+positive is `--allow-network-io`; it still logs exactly which rule(s) it let
+through, and is never the default.
+
+```
+python3 ccpoop/cli.py suspicious.lua            # refuses, exit 2
+python3 ccpoop/cli.py suspicious.lua --allow-network-io   # proceeds, logs what it let through
+python3 ccpoop/abuse_scan.py file.lua [...]     # scan only, no obfuscation
+```
+
+Tests: `python3 tests/test_abuse_scan.py` checks that every benign script
+(`tests/*.lua`, `samples/inputs/*.lua`) scans clean and that the synthetic,
+inert fixtures in `tests/abuse_fixtures/` are each refused.
+
 ## Limitations
 
 - `goto`/labels are not virtualized (rare in Luau); such scripts fall back to the

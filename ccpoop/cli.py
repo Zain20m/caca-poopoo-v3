@@ -20,6 +20,7 @@ import sys, os, argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline
+import abuse_scan
 
 
 def main(argv=None):
@@ -33,9 +34,25 @@ def main(argv=None):
                          ",".join(pipeline.ALL_LAYERS))
     ap.add_argument("--seed", type=int, default=None,
                     help="per-build seed (default: random each run)")
+    ap.add_argument("--allow-network-io", action="store_true",
+                    help="override the abuse scanner for a genuine false "
+                         "positive; still logs exactly what it let through. "
+                         "Never use this to protect actual malware.")
     args = ap.parse_args(argv)
 
     src = open(args.input, encoding="latin1").read()
+
+    # Defensive gate: refuse to protect scripts that match known abuse patterns
+    # (IP loggers, cookie/HWID stealers, keyloggers, webhook exfil, ...). Runs
+    # before any obfuscation step. Default is refuse; --allow-network-io is the
+    # only, explicit escape hatch for false positives.
+    try:
+        abuse_scan.enforce(src, path=args.input,
+                           allow_network_io=args.allow_network_io,
+                           stream=sys.stderr)
+    except abuse_scan.AbuseRefused:
+        return 2
+
     layers = args.layers.split(",") if args.layers else None
     seed = args.seed
     if seed is None:
